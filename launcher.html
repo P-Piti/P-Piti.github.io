@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PITI — Game Launcher</title>
+<style>
+:root{
+  --bg:#0e141b;--bg2:#1b2838;--panel:#16202d;--panel2:#1e2c3a;--line:#2a3f5a;
+  --ink:#c7d5e0;--muted:#8da3b8;--faint:#5e7791;
+  --blue:#66c0f4;--blue2:#1a9fff;--green:#75b022;--green2:#588a1b;--red:#e05a4f;
+  --radius:4px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--ink);overflow:hidden;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hidden{display:none!important}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  height:56px;display:flex;align-items:center;gap:18px;padding:0 14px;
+  background:linear-gradient(90deg,#171d25,#1b2838);
+  border-bottom:1px solid var(--line);position:relative;z-index:30;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em}
+.brand .mark{
+  width:34px;height:34px;border-radius:5px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#66c0f4,#1a6fc4);color:#06121f;font-size:18px;
+  box-shadow:inset 0 1px 0 #ffffff66,0 2px 6px #0009;
+}
+.brand small{display:block;font-size:9px;letter-spacing:.18em;color:var(--faint);font-weight:600}
+.nav{display:flex;gap:4px}
+.nav a{
+  padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted);border-radius:3px;
+}
+.nav a:hover{color:var(--ink)}
+.nav a.active{color:#fff;background:#0008;box-shadow:inset 0 0 0 1px #ffffff1a}
+.spacer{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:#0c1117;border:1px solid var(--line);
+  border-radius:3px;padding:7px 10px;width:200px}
+.search input{background:none;border:0;outline:none;color:var(--ink);width:100%;font-size:12px}
+.search svg{opacity:.6;flex:none}
+.profile{display:flex;align-items:center;gap:9px;padding:5px 10px 5px 6px;border-radius:3px;background:#0009;border:1px solid #ffffff12}
+.profile .av{width:30px;height:30px;border-radius:3px;background:linear-gradient(160deg,#3a5a78,#1d2e3e);display:grid;place-items:center;font-size:15px}
+.profile .who{line-height:1.1}
+.profile .who b{font-size:12px}
+.profile .who span{font-size:10px;color:var(--green);display:flex;align-items:center;gap:5px}
+.profile .who span:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+
+/* ---------- Layout ---------- */
+.shell{display:flex;height:calc(100% - 56px)}
+.sidebar{
+  width:240px;flex:none;background:var(--bg2);border-right:1px solid var(--line);
+  padding:14px 10px;overflow:auto;
+}
+.side-title{font-size:11px;letter-spacing:.12em;color:var(--faint);font-weight:700;margin:6px 6px 8px}
+.lib-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:6px;border-radius:3px;text-align:left;
+}
+.lib-item:hover{background:#ffffff10}
+.lib-item .cover{width:40px;height:18px;border-radius:2px;flex:none;box-shadow:inset 0 0 0 1px #0006}
+.lib-item .meta{min-width:0;flex:1}
+.lib-item .meta b{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib-item .meta span{font-size:10px;color:var(--faint)}
+.lib-item .play{font-size:10px;color:var(--green);font-weight:700;visibility:hidden}
+.lib-item:hover .play{visibility:visible}
+.divider{height:1px;background:var(--line);margin:12px 6px}
+
+.main{flex:1;min-width:0;overflow:auto;background:
+  radial-gradient(1200px 420px at 70% -10%,#2a4566 0%,transparent 60%),
+  linear-gradient(180deg,#10171f,#0c1117);
+}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 26px 60px}
+
+/* ---------- Hero ---------- */
+.hero{
+  position:relative;border-radius:6px;overflow:hidden;display:flex;min-height:300px;
+  background:linear-gradient(120deg,#2a0f17,#3a1622 40%,#10202e);
+  box-shadow:0 10px 30px #000a,inset 0 0 0 1px #ffffff10;
+  margin-bottom:26px;
+}
+.hero .art{
+  position:absolute;inset:0;background:
+    radial-gradient(420px 300px at 80% 20%,#b3324a55,transparent 70%),
+    radial-gradient(500px 400px at 10% 90%,#1f6fb055,transparent 70%),
+    repeating-linear-gradient(115deg,#0000 0 22px,#ffffff08 22px 23px);
+}
+.hero .art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0c1117ee,#0c1117aa 45%,transparent)}
+.hero .body{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:22px 26px}
+.hero .eyebrow{font-size:11px;letter-spacing:.16em;color:#ffb4c0;font-weight:700;text-transform:uppercase}
+.hero h1{font-size:40px;margin:8px 0 4px;line-height:1;text-shadow:0 2px 18px #000}
+.hero .sub{color:#cdd9e6;font-size:14px;margin-bottom:12px}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.tag{font-size:11px;padding:3px 9px;border-radius:20px;background:#ffffff18;border:1px solid #ffffff2a;color:#dfe9f3}
+.tag.genre{background:#66c0f41f;border-color:#66c0f455;color:#a9d8f7}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:3px;font-weight:700;font-size:14px;
+  border:1px solid #00000033;box-shadow:0 2px 0 #00000044;
+}
+.btn.play{background:linear-gradient(180deg,var(--green),var(--green2));color:#eafce0}
+.btn.play:hover{filter:brightness(1.08)}
+.btn.blue{background:linear-gradient(180deg,#7cb6e6,#3a7bbf);color:#06223a}
+.btn.blue:hover{filter:brightness(1.07)}
+.btn.ghost{background:#ffffff14;border-color:#ffffff2a;color:#e7f0f8}
+.btn.ghost:hover{background:#ffffff22}
+.hero .played{margin-top:12px;font-size:11px;color:#9fb3c6}
+
+/* ---------- Section ---------- */
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 14px}
+.sec-head h2{font-size:15px;letter-spacing:.06em;margin:0;color:#eaf2fa}
+.sec-head .count{font-size:12px;color:var(--faint)}
+
+/* ---------- Grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:5px;overflow:hidden;
+  display:flex;flex-direction:column;transition:transform .12s,border-color .12s;
+}
+.card:hover{transform:translateY(-3px);border-color:#3f608a}
+.card .cover{height:110px;position:relative;display:grid;place-items:center;color:#fff;font-size:40px;
+  text-shadow:0 2px 10px #000a;box-shadow:inset 0 -30px 40px #00000066}
+.card .cover .fmt{position:absolute;top:8px;right:8px;font-size:9px;letter-spacing:.1em;
+  background:#0009;padding:2px 6px;border-radius:10px;border:1px solid #ffffff22}
+.card .info{padding:11px 12px;display:flex;flex-direction:column;gap:7px;flex:1}
+.card .info h3{margin:0;font-size:14px;line-height:1.2}
+.card .info .st{font-size:11px;color:var(--faint)}
+.card .info .ctags{display:flex;flex-wrap:wrap;gap:5px}
+.card .info .ctags span{font-size:10px;color:#9fc4e6;background:#1b3a55;border-radius:10px;padding:2px 7px}
+.card .row{margin-top:auto;display:flex;gap:8px;padding-top:6px}
+.card .row .btn{flex:1;justify-content:center;padding:8px 0;font-size:13px}
+.mini{font-size:11px;padding:7px 11px}
+
+/* ---------- Modal ---------- */
+.overlay{position:fixed;inset:0;z-index:60;background:#05080cbb;backdrop-filter:blur(2px);
+  display:grid;place-items:center;padding:20px}
+.modal{width:min(720px,96vw);max-height:92vh;overflow:auto;background:var(--panel2);
+  border:1px solid var(--line);border-radius:8px;box-shadow:0 30px 80px #000c}
+.modal .mbody{position:relative}
+.modal .mcover{height:190px;display:grid;place-items:center;font-size:70px;color:#fff;text-shadow:0 3px 16px #000a;position:relative}
+.modal .mclose{position:absolute;top:10px;right:12px;z-index:3;width:34px;height:34px;border-radius:5px;
+  background:#0009;border:1px solid #ffffff2a;color:#fff;font-size:18px}
+.modal .mclose:hover{background:#000c}
+.modal .mpad{padding:20px 24px 26px}
+.modal .eyebrow{font-size:11px;letter-spacing:.16em;color:var(--blue);font-weight:700;text-transform:uppercase}
+.modal h2{margin:6px 0 2px;font-size:26px}
+.modal .msub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.modal .mtags{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.modal .mdesc{color:#cdd9e6;font-size:14px;line-height:1.6;margin:0 0 18px}
+.modal .mactions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.runs{background:#0c1218;border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-top:18px}
+.runs h4{margin:0 0 10px;font-size:12px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+.runs ol{margin:0;padding-left:18px;color:#bcd0e2;font-size:13px;line-height:1.9}
+.runs code{background:#1b2b3c;color:#9fe0a8;padding:1px 6px;border-radius:3px;font-size:12px}
+.runs .pre{display:block;margin-top:10px;background:#05101a;border:1px solid var(--line);border-radius:5px;
+  padding:11px 13px;color:#8fd6a6;font:12px/1.7 "Consolas",monospace;white-space:pre;overflow:auto}
+
+/* ---------- Status bar ---------- */
+.statusbar{position:fixed;left:0;right:0;bottom:0;height:26px;z-index:25;display:flex;align-items:center;
+  gap:16px;padding:0 16px;background:#0a0f14;border-top:1px solid var(--line);font-size:11px;color:var(--faint)}
+.statusbar .ok{color:var(--green);display:flex;align-items:center;gap:6px}
+.statusbar .ok:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.statusbar .right{margin-left:auto}
+
+@media(max-width:820px){
+  .sidebar{display:none}
+  .search{display:none}
+  .hero h1{font-size:30px}
+  .nav a{padding:8px 9px}
+}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<header class="topbar">
+  <div class="brand"><span class="mark">▦</span><div>PITI<small>GAME LAUNCHER</small></div></div>
+  <nav class="nav">
+    <a href="#" class="active">LIBRARY</a>
+    <a href="#">STORE</a>
+    <a href="#">COMMUNITY</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="search">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input id="search" placeholder="Search your games" aria-label="Search">
+  </div>
+  <button class="profile" title="PITI — Online">
+    <span class="av">☻</span>
+    <span class="who"><b>PITI</b><span>● Online</span></span>
+  </button>
+</header>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="side-title">INSTALLED — LIBRARY</div>
+    <div id="libList"></div>
+    <div class="divider"></div>
+    <div class="side-title">FAVOURITES</div>
+    <div id="favList"></div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="wrap">
+      <section class="hero" id="hero">
+        <div class="art"></div>
+        <div class="body">
+          <div class="eyebrow">Featured · New in your library</div>
+          <h1 id="heroTitle">3D Multiplayer Homicide</h1>
+          <div class="sub" id="heroSub">A 3D social-deduction murder mystery</div>
+          <div class="tags" id="heroTags"></div>
+          <div class="hero-actions">
+            <button class="btn play" id="heroPlay">▶ PLAY</button>
+            <button class="btn ghost" id="heroInfo">ⓘ INFO</button>
+          </div>
+          <div class="played" id="heroPlayed"></div>
+        </div>
+      </section>
+
+      <div class="sec-head">
+        <h2>YOUR GAMES</h2>
+        <span class="count" id="libCount"></span>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Status bar -->
+<div class="statusbar">
+  <span class="ok">Launcher ready</span>
+  <span id="sbGames">0 games installed</span>
+  <span class="right">PITI Launcher · v1.0</span>
+</div>
+
+<!-- Detail modal -->
+<div class="overlay hidden" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="mbody">
+      <button class="mclose" id="mClose" aria-label="Close">×</button>
+      <div class="mcover" id="mCover"></div>
+      <div class="mpad">
+        <div class="eyebrow" id="mEyebrow"></div>
+        <h2 id="mTitle"></h2>
+        <div class="msub" id="mSub"></div>
+        <div class="mtags" id="mTags"></div>
+        <p class="mdesc" id="mDesc"></p>
+        <div class="mactions" id="mActions"></div>
+        <div class="runs" id="mRuns"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Game library ---------- */
+const LIBRARY = [
+  {
+    id:"homicide", featured:true,
+    title:"3D Multiplayer Homicide", subtitle:"Social Deduction",
+    tags:["Multiplayer","3D","Action","Mystery"],
+    fmt:"SOURCE",
+    desc:"A 3D multiplayer Homicide-style murder mystery. Some players are traitors, some are sheriffs — survive the night, loot the map, search bodies, knock out suspects, and try to stay alive until the police arrive. Built with Next.js, Three.js and a PostgreSQL backend.",
+    cover:"linear-gradient(135deg,#7a1f33,#3a1622 55%,#10202e)",
+    icon:"🔫",
+    type:"source", file:"games/3d-multiplayer-homicide-game.zip",
+    played:"Last played: never · Added today"
+  },
+  {
+    id:"deadsector", title:"DEAD SECTOR", subtitle:"E1M1: Containment Breach",
+    tags:["FPS","Retro","Horror"], fmt:"HTML5",
+    desc:"A retro first-person shooter set in a breached containment zone. Fast, chunky, and atmospheric — rip and tear through the sector.",
+    cover:"linear-gradient(135deg,#3a1d1d,#1a0e0e 60%,#241010)",
+    icon:"💀", type:"html", page:"Doom_93.html", played:"Last played: 2 days ago"
+  },
+  {
+    id:"trkov", title:"TRKOV", subtitle:"Escape from the Zone",
+    tags:["Survival","Shooter","Extraction"], fmt:"HTML5",
+    desc:"A hardcore extraction shooter. Scavenge the Zone, fight for loot, and get out alive before the raid ends.",
+    cover:"linear-gradient(135deg,#2b3a1f,#16210f 60%,#0f160a)",
+    icon:"🎖", type:"html", page:"tarkov_0.9.html", played:"Last played: 5 days ago"
+  },
+  {
+    id:"2stroke", title:"2STROKE", subtitle:"The hands-on garage",
+    tags:["Simulation","Vehicles","Garage"], fmt:"HTML5",
+    desc:"A hands-on two-stroke garage simulator. Tear down, rebuild, and tune your engines bolt by bolt.",
+    cover:"linear-gradient(135deg,#1f3a55,#10202e 60%,#0c1620)",
+    icon:"🔧", type:"html", page:"2Smoker.html", played:"Last played: 1 week ago"
+  },
+  {
+    id:"motolife", title:"MotoLife", subtitle:"Ride. Wrench. Repeat.",
+    tags:["Racing","Simulation","Lifestyle"], fmt:"HTML5",
+    desc:"Ride, wrench and repeat in this motorcycle lifestyle sim. Build your bike, hit the roads, and live the moto life.",
+    cover:"linear-gradient(135deg,#5a3a1f,#2a1d10 60%,#1a120a)",
+    icon:"🏍", type:"html", page:"motolife.html", played:"Last played: 1 week ago"
+  },
+  {
+    id:"nightwatch", title:"Nightwatch", subtitle:"Field Terminal",
+    tags:["Terminal","Strategy","Tactical"], fmt:"HTML5",
+    desc:"A field-terminal strategy experience. Command, observe and survive the night shift.",
+    cover:"linear-gradient(135deg,#1f2f4a,#0f1626 60%,#0a0f18)",
+    icon:"🛰", type:"html", page:"test_game2.html", played:"Last played: 2 weeks ago"
+  }
+];
+
+const RUN_STEPS_HTML =
+  `<h4>How to run (needs Node.js + PostgreSQL)</h4>
+   <ol>
+     <li>Download &amp; unzip <code>3d-multiplayer-homicide-game.zip</code></li>
+     <li>Install dependencies with <code>npm install</code></li>
+     <li>Create a Postgres database and add <code>DATABASE_URL</code> to a <code>.env</code> file</li>
+     <li>Run <code>npx drizzle-kit push</code> to create the tables</li>
+     <li>Start it with <code>npm run dev</code> and open the local URL</li>
+   </ol>
+   <span class="pre">unzip 3d-multiplayer-homicide-game.zip
+cd 3d-multiplayer-homicide-game
+npm install
+# add DATABASE_URL=postgresql://... to .env
+npx drizzle-kit push
+npm run dev</span>`;
+
+/* ---------- Render ---------- */
+const $ = s => document.querySelector(s);
+const favs = new Set(JSON.parse(localStorage.getItem("piti-favs")||"[]"));
+const featured = LIBRARY.find(g=>g.featured) || LIBRARY[0];
+
+function tagHtml(t,genre){return `<span class="${genre?"tag genre":"tag"}">${t}</span>`}
+
+function renderHero(){
+  $("#heroTitle").textContent=featured.title;
+  $("#heroSub").textContent=featured.subtitle;
+  $("#heroPlayed").textContent=featured.played||"";
+  $("#heroTags").innerHTML=featured.tags.map(t=>tagHtml(t,true)).join("");
+  $("#hero").style.background=featured.cover;
+  $("#heroPlay").onclick=()=>launch(featured);
+  $("#heroInfo").onclick=()=>openModal(featured);
+}
+
+function libRow(g){
+  return `<button class="lib-item" data-id="${g.id}">
+    <span class="cover" style="background:${g.cover}"></span>
+    <span class="meta"><b>${g.title}</b><span>${g.subtitle}</span></span>
+    <span class="play">${g.type==="source"?"GET":"PLAY"} ▸</span>
+  </button>`;
+}
+
+function renderLists(){
+  $("#libList").innerHTML=LIBRARY.map(g=>libRow(g)).join("");
+  const f=LIBRARY.filter(g=>favs.has(g.id));
+  $("#favList").innerHTML = f.length
+    ? f.map(g=>libRow(g)).join("")
+    : `<div style="font-size:11px;color:var(--faint);padding:6px 6px 10px">Star a game to pin it here.</div>`;
+  document.querySelectorAll(".lib-item").forEach(b=>b.onclick=()=>{
+    const g=LIBRARY.find(x=>x.id===b.dataset.id);
+    openModal(g);
+  });
+}
+
+function cardHtml(g){
+  const primary = g.type==="source"
+    ? `<button class="btn play mini" data-launch="${g.id}">▼ GET</button>`
+    : `<button class="btn play mini" data-launch="${g.id}">▶ PLAY</button>`;
+  const info = `<button class="btn ghost mini" data-info="${g.id}">ⓘ</button>`;
+  return `<article class="card">
+    <div class="cover" style="background:${g.cover}">${g.icon}<span class="fmt">${g.fmt}</span></div>
+    <div class="info">
+      <h3>${g.title}</h3>
+      <div class="st">${g.subtitle}</div>
+      <div class="ctags">${g.tags.map(t=>`<span>${t}</span>`).join("")}</div>
+      <div class="row">${primary}${info}</div>
+    </div>
+  </article>`;
+}
+
+function renderGrid(q=""){
+  const list=LIBRARY.filter(g=>{
+    if(!q)return true;
+    const hay=(g.title+" "+g.subtitle+" "+g.tags.join(" ")+" "+g.desc).toLowerCase();
+    return hay.includes(q.toLowerCase());
+  });
+  $("#grid").innerHTML=list.map(cardHtml).join("") ||
+    `<div style="color:var(--faint);padding:30px">No games match “${q}”.</div>`;
+  $("#libCount").textContent=list.length+" games";
+  $("#sbGames").textContent=LIBRARY.length+" games installed";
+  document.querySelectorAll("[data-launch]").forEach(b=>b.onclick=()=>launch(LIBRARY.find(g=>g.id===b.dataset.launch)));
+  document.querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>openModal(LIBRARY.find(g=>g.id===b.dataset.info)));
+}
+
+/* ---------- Launch / Modal ---------- */
+function launch(g){
+  if(g.type==="html"){
+    window.location.href=g.page;
+  } else {
+    // source game: open details so the player can grab it
+    openModal(g);
+  }
+}
+
+function openModal(g){
+  $("#mCover").style.background=g.cover;
+  $("#mCover").textContent=g.icon;
+  $("#mEyebrow").textContent=(g.type==="source"?"Source package":"Instant play")+" · "+g.fmt;
+  $("#mTitle").textContent=g.title;
+  $("#mSub").textContent=g.subtitle;
+  $("#mTags").innerHTML=g.tags.map(t=>tagHtml(t,true)).join("");
+  $("#mDesc").textContent=g.desc;
+
+  let actions="";
+  if(g.type==="source"){
+    actions=`<a class="btn play" href="${g.file}" download>▼ DOWNLOAD .ZIP</a>
+             <button class="btn blue" id="mCopy">⧉ Copy run commands</button>`;
+  } else {
+    actions=`<button class="btn play" id="mPlay">▶ PLAY NOW</button>
+             <a class="btn ghost" href="${g.page}" target="_blank" rel="noopener">↗ Open in new tab</a>`;
+  }
+  $("#mActions").innerHTML=actions;
+  $("#mRuns").innerHTML = g.type==="source" ? RUN_STEPS_HTML : "";
+
+  if(g.type==="source"){
+    $("#mCopy").onclick=()=>{
+      navigator.clipboard?.writeText("npm install\nnpx drizzle-kit push\nnpm run dev").then(()=>{
+        $("#mCopy").textContent="✓ Copied!";
+      }).catch(()=>{});
+    };
+  } else {
+    $("#mPlay").onclick=()=>window.location.href=g.page;
+  }
+
+  $("#overlay").classList.remove("hidden");
+}
+function closeModal(){$("#overlay").classList.add("hidden")}
+$("#mClose").onclick=closeModal;
+$("#overlay").onclick=e=>{if(e.target===$("#overlay"))closeModal()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+
+/* ---------- Search ---------- */
+$("#search").addEventListener("input",e=>renderGrid(e.target.value.trim()));
+
+/* ---------- Init ---------- */
+renderHero();
+renderLists();
+renderGrid();
+</script>
+</body>
+</html>
