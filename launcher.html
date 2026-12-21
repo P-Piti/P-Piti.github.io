@@ -192,6 +192,12 @@ a{color:inherit;text-decoration:none}
 .recent-tile .cover{height:76px;border-radius:5px;display:grid;place-items:center;font-size:34px;color:#fff;text-shadow:0 2px 8px #000a;box-shadow:inset 0 -20px 34px #00000066}
 .recent-tile:hover .cover{outline:2px solid var(--blue);outline-offset:1px}
 .recent-tile .rt-title{display:block;font-size:11px;margin-top:6px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- Filters ---------- */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:4px 2px 12px}
+.pill{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:#16202d;border:1px solid var(--line);color:var(--muted);cursor:pointer}
+.pill:hover{color:var(--ink);background:#1d2b3a}
+.pill.active{background:linear-gradient(180deg,#3a7bbf,#2f5fa0);color:#fff;border-color:#3a7bbf}
 </style>
 </head>
 <body>
@@ -234,6 +240,11 @@ a{color:inherit;text-decoration:none}
         <div id="recentWrap" class="hidden">
           <div class="sec-head"><h2>RECENTLY PLAYED</h2></div>
           <div class="recent-row" id="recentRow"></div>
+        </div>
+        <div class="filters" id="filters">
+          <button class="pill active" data-filter="all">All</button>
+          <button class="pill" data-filter="fav">★ Favourites</button>
+          <button class="pill" data-filter="recent">🕑 Recently played</button>
         </div>
         <div class="sec-head">
           <h2>YOUR GAMES</h2>
@@ -396,6 +407,7 @@ function renderRecent(){
 
 let view = "library";
 let query = "";
+let filter = "all";
 
 const owned = () => LIBRARY.filter(g => installed.has(g.id));
 const isInstalled = id => installed.has(id);
@@ -481,15 +493,24 @@ function renderLibrary(){
       <p>You haven't installed any games yet.</p>
       <button class="btn blue" id="libStore">🛒 Open the Store</button></div>`;
     const b=$("#libStore"); if(b) b.onclick=()=>setView("store");
-  } else {
-    const list = owned().filter(matches(query));
-    $("#grid").innerHTML = list.length
-      ? list.map(cardHtml).join("")
-      : `<div class="empty"><p>No games match “${query}”.</p></div>`;
+    $("#libCount").textContent = "0 games";
+    renderRecent();
+    return;
   }
-  const n = owned().length;
-  $("#libCount").textContent = n + (n===1?" game":" games");
+  let list;
+  if(filter==="fav") list = owned().filter(g=>favs.has(g.id));
+  else if(filter==="recent") list = recentIds().map(id=>LIBRARY.find(g=>g.id===id)).filter(Boolean);
+  else list = owned();
+  list = list.filter(matches(query));
+  $("#grid").innerHTML = list.length
+    ? list.map(cardHtml).join("")
+    : `<div class="empty"><p>${filter==="fav" ? "You haven't favourited any games yet." : (query ? "No games match “"+query+"”." : "Nothing to show here yet.")}</p></div>`;
+  const total = owned().length;
+  $("#libCount").textContent = (filter==="all" ? total : list.length) + (total===1?" game":" games");
   renderRecent();
+}
+function recentIds(){
+  return Object.keys(recent).filter(id=>installed.has(id)).sort((a,b)=>recent[b]-recent[a]);
 }
 function renderStore(){
   const list = LIBRARY.filter(matches(query));
@@ -606,6 +627,12 @@ $("#navCommunity").onclick = e => { e.preventDefault(); setView("community"); };
 $("#search").addEventListener("input", e => { query = e.target.value; render(); });
 
 /* ---------- Init ---------- */
+function setFilter(f){
+  filter = f;
+  document.querySelectorAll("#filters .pill").forEach(p=>p.classList.toggle("active", p.dataset.filter===f));
+  render();
+}
+document.querySelectorAll("#filters .pill").forEach(p=>p.onclick=()=>setFilter(p.dataset.filter));
 setView("library");
 </script>
 </body>
