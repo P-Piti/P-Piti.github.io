@@ -106,6 +106,7 @@ a{color:inherit;text-decoration:none}
 }
 .btn.play{background:linear-gradient(180deg,var(--green),var(--green2));color:#eafce0}
 .btn.play:hover{filter:brightness(1.08)}
+.btn.play:disabled{filter:grayscale(.3) brightness(.9);cursor:default;opacity:.85}
 .btn.blue{background:linear-gradient(180deg,#7cb6e6,#3a7bbf);color:#06223a}
 .btn.blue:hover{filter:brightness(1.07)}
 .btn.ghost{background:#ffffff14;border-color:#ffffff2a;color:#e7f0f8}
@@ -116,6 +117,7 @@ a{color:inherit;text-decoration:none}
 .sec-head{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 14px}
 .sec-head h2{font-size:15px;letter-spacing:.06em;margin:0;color:#eaf2fa}
 .sec-head .count{font-size:12px;color:var(--faint)}
+.sec-note{font-size:12px;color:var(--faint);margin:-6px 2px 14px}
 
 /* ---------- Grid ---------- */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
@@ -136,6 +138,10 @@ a{color:inherit;text-decoration:none}
 .card .row{margin-top:auto;display:flex;gap:8px;padding-top:6px}
 .card .row .btn{flex:1;justify-content:center;padding:8px 0;font-size:13px}
 .mini{font-size:11px;padding:7px 11px}
+
+.empty{padding:50px 20px;text-align:center;color:var(--faint);grid-column:1/-1}
+.empty h2{color:#eaf2fa;font-size:22px;margin:0 0 8px}
+.empty p{margin:0 0 18px}
 
 /* ---------- Modal ---------- */
 .overlay{position:fixed;inset:0;z-index:60;background:#05080cbb;backdrop-filter:blur(2px);
@@ -182,14 +188,14 @@ a{color:inherit;text-decoration:none}
 <header class="topbar">
   <div class="brand"><span class="mark">▦</span><div>PITI<small>GAME LAUNCHER</small></div></div>
   <nav class="nav">
-    <a href="#" class="active">LIBRARY</a>
-    <a href="#">STORE</a>
-    <a href="#">COMMUNITY</a>
+    <a href="#" id="navLibrary" class="active">LIBRARY</a>
+    <a href="#" id="navStore">STORE</a>
+    <a href="#" id="navCommunity">COMMUNITY</a>
   </nav>
   <div class="spacer"></div>
   <div class="search">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <input id="search" placeholder="Search your games" aria-label="Search">
+    <input id="search" placeholder="Search games" aria-label="Search">
   </div>
   <button class="profile" title="PITI — Online">
     <span class="av">☻</span>
@@ -210,26 +216,31 @@ a{color:inherit;text-decoration:none}
   <!-- Main -->
   <main class="main">
     <div class="wrap">
-      <section class="hero" id="hero">
-        <div class="art"></div>
-        <div class="body">
-          <div class="eyebrow">Featured · New in your library</div>
-          <h1 id="heroTitle">3D Multiplayer Homicide</h1>
-          <div class="sub" id="heroSub">A 3D social-deduction murder mystery</div>
-          <div class="tags" id="heroTags"></div>
-          <div class="hero-actions">
-            <button class="btn play" id="heroPlay">▶ PLAY</button>
-            <button class="btn ghost" id="heroInfo">ⓘ INFO</button>
-          </div>
-          <div class="played" id="heroPlayed"></div>
+      <!-- LIBRARY VIEW -->
+      <div id="libView">
+        <section class="hero" id="hero"></section>
+        <div class="sec-head">
+          <h2>YOUR GAMES</h2>
+          <span class="count" id="libCount"></span>
         </div>
-      </section>
-
-      <div class="sec-head">
-        <h2>YOUR GAMES</h2>
-        <span class="count" id="libCount"></span>
+        <div class="grid" id="grid"></div>
       </div>
-      <div class="grid" id="grid"></div>
+
+      <!-- STORE VIEW -->
+      <div id="storeView" class="hidden">
+        <div class="sec-head">
+          <h2>STORE</h2>
+          <span class="count" id="storeCount"></span>
+        </div>
+        <div class="sec-note">Install a game to add it to your Library.</div>
+        <div class="grid" id="storeGrid"></div>
+      </div>
+
+      <!-- COMMUNITY VIEW -->
+      <div id="communityView" class="hidden">
+        <div class="sec-head"><h2>COMMUNITY</h2></div>
+        <div class="empty"><h2>Community</h2><p>Leaderboards, friends and workshops are coming soon.</p></div>
+      </div>
     </div>
   </main>
 </div>
@@ -238,7 +249,7 @@ a{color:inherit;text-decoration:none}
 <div class="statusbar">
   <span class="ok">Launcher ready</span>
   <span id="sbGames">0 games installed</span>
-  <span class="right">PITI Launcher · v1.0</span>
+  <span class="right">PITI Launcher · v1.1</span>
 </div>
 
 <!-- Detail modal -->
@@ -261,7 +272,7 @@ a{color:inherit;text-decoration:none}
 </div>
 
 <script>
-/* ---------- Game library ---------- */
+/* ---------- Game catalogue ---------- */
 const LIBRARY = [
   {
     id:"homicide", featured:true,
@@ -327,23 +338,59 @@ npm install
 npx drizzle-kit push
 npm run dev</span>`;
 
-/* ---------- Render ---------- */
+/* ---------- State ---------- */
 const $ = s => document.querySelector(s);
 const favs = new Set(JSON.parse(localStorage.getItem("piti-favs")||"[]"));
 const featured = LIBRARY.find(g=>g.featured) || LIBRARY[0];
 
-function tagHtml(t,genre){return `<span class="${genre?"tag genre":"tag"}">${t}</span>`}
+// Installed games are persisted; the library starts empty.
+const STORE_KEY = "piti-installed";
+let installed = new Set();
+try { installed = new Set(JSON.parse(localStorage.getItem(STORE_KEY)||"[]")); } catch(_) {}
+function saveInstalled(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify([...installed])); }catch(_){} }
 
+let view = "library";
+let query = "";
+
+const owned = () => LIBRARY.filter(g => installed.has(g.id));
+const isInstalled = id => installed.has(id);
+const matches = q => {
+  q = (q||"").toLowerCase().trim();
+  return g => !q || (g.title+" "+g.subtitle+" "+g.tags.join(" ")+" "+g.desc).toLowerCase().includes(q);
+};
+const tagHtml = (t,genre) => `<span class="${genre?"tag genre":"tag"}">${t}</span>`;
+
+/* ---------- Hero ---------- */
 function renderHero(){
-  $("#heroTitle").textContent=featured.title;
-  $("#heroSub").textContent=featured.subtitle;
-  $("#heroPlayed").textContent=featured.played||"";
-  $("#heroTags").innerHTML=featured.tags.map(t=>tagHtml(t,true)).join("");
-  $("#hero").style.background=featured.cover;
-  $("#heroPlay").onclick=()=>launch(featured);
-  $("#heroInfo").onclick=()=>openModal(featured);
+  const hero = $("#hero");
+  const inst = owned();
+  if(inst.length === 0){
+    hero.style.background = "linear-gradient(120deg,#16202b,#0e141b 60%,#10202e)";
+    hero.innerHTML = `<div class="art"></div><div class="body">
+      <div class="eyebrow">Your library</div>
+      <h1>No games yet</h1>
+      <div class="sub">Your library is empty. Browse the Store to install games.</div>
+      <div class="hero-actions"><button class="btn blue" id="heroStore">🛒 Open the Store</button></div>
+    </div>`;
+    $("#heroStore").onclick = () => setView("store");
+    return;
+  }
+  const g = LIBRARY.find(x => x.id===featured.id && isInstalled(x.id)) || inst[0];
+  hero.style.background = g.cover;
+  hero.innerHTML = `<div class="art"></div><div class="body">
+    <div class="eyebrow">${g.type==="source"?"Source package":"In your library"}</div>
+    <h1>${g.title}</h1>
+    <div class="sub">${g.subtitle}</div>
+    <div class="tags">${g.tags.map(t=>tagHtml(t,true)).join("")}<span class="tag genre">Installed</span></div>
+    <div class="hero-actions">
+      <button class="btn play" data-launch="${g.id}">${g.type==="source"?"▼ GET":"▶ PLAY"}</button>
+      <button class="btn ghost" data-info="${g.id}">ⓘ INFO</button>
+    </div>
+    <div class="played">${g.played||""}</div>
+  </div>`;
 }
 
+/* ---------- Sidebar ---------- */
 function libRow(g){
   return `<button class="lib-item" data-id="${g.id}">
     <span class="cover" style="background:${g.cover}"></span>
@@ -351,103 +398,159 @@ function libRow(g){
     <span class="play">${g.type==="source"?"GET":"PLAY"} ▸</span>
   </button>`;
 }
-
-function renderLists(){
-  $("#libList").innerHTML=LIBRARY.map(g=>libRow(g)).join("");
-  const f=LIBRARY.filter(g=>favs.has(g.id));
+function renderSidebar(){
+  const inst = owned();
+  $("#libList").innerHTML = inst.length
+    ? inst.map(libRow).join("")
+    : `<div style="font-size:11px;color:var(--faint);padding:6px 6px 10px">No games installed yet.</div>`;
+  const f = inst.filter(g=>favs.has(g.id));
   $("#favList").innerHTML = f.length
-    ? f.map(g=>libRow(g)).join("")
+    ? f.map(libRow).join("")
     : `<div style="font-size:11px;color:var(--faint);padding:6px 6px 10px">Star a game to pin it here.</div>`;
-  document.querySelectorAll(".lib-item").forEach(b=>b.onclick=()=>{
-    const g=LIBRARY.find(x=>x.id===b.dataset.id);
-    openModal(g);
-  });
 }
 
+/* ---------- Cards ---------- */
+function primaryBtn(g){
+  if(!isInstalled(g.id)) return `<button class="btn play mini" data-get="${g.id}">+ GET</button>`;
+  if(g.type==="source") return `<button class="btn play mini" data-info="${g.id}">▼ GET</button>`;
+  return `<button class="btn play mini" data-launch="${g.id}">▶ PLAY</button>`;
+}
 function cardHtml(g){
-  const primary = g.type==="source"
-    ? `<button class="btn play mini" data-launch="${g.id}">▼ GET</button>`
-    : `<button class="btn play mini" data-launch="${g.id}">▶ PLAY</button>`;
-  const info = `<button class="btn ghost mini" data-info="${g.id}">ⓘ</button>`;
   return `<article class="card">
     <div class="cover" style="background:${g.cover}">${g.icon}<span class="fmt">${g.fmt}</span></div>
     <div class="info">
       <h3>${g.title}</h3>
       <div class="st">${g.subtitle}</div>
       <div class="ctags">${g.tags.map(t=>`<span>${t}</span>`).join("")}</div>
-      <div class="row">${primary}${info}</div>
+      <div class="row">${primaryBtn(g)}<button class="btn ghost mini" data-info="${g.id}">ⓘ</button></div>
     </div>
   </article>`;
 }
 
-function renderGrid(q=""){
-  const list=LIBRARY.filter(g=>{
-    if(!q)return true;
-    const hay=(g.title+" "+g.subtitle+" "+g.tags.join(" ")+" "+g.desc).toLowerCase();
-    return hay.includes(q.toLowerCase());
-  });
-  $("#grid").innerHTML=list.map(cardHtml).join("") ||
-    `<div style="color:var(--faint);padding:30px">No games match “${q}”.</div>`;
-  $("#libCount").textContent=list.length+" games";
-  $("#sbGames").textContent=LIBRARY.length+" games installed";
-  document.querySelectorAll("[data-launch]").forEach(b=>b.onclick=()=>launch(LIBRARY.find(g=>g.id===b.dataset.launch)));
-  document.querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>openModal(LIBRARY.find(g=>g.id===b.dataset.info)));
+/* ---------- Views ---------- */
+function renderLibrary(){
+  if(owned().length === 0){
+    $("#grid").innerHTML = `<div class="empty">
+      <h2>Your library is empty</h2>
+      <p>You haven't installed any games yet.</p>
+      <button class="btn blue" id="libStore">🛒 Open the Store</button></div>`;
+    const b=$("#libStore"); if(b) b.onclick=()=>setView("store");
+  } else {
+    const list = owned().filter(matches(query));
+    $("#grid").innerHTML = list.length
+      ? list.map(cardHtml).join("")
+      : `<div class="empty"><p>No games match “${query}”.</p></div>`;
+  }
+  const n = owned().length;
+  $("#libCount").textContent = n + (n===1?" game":" games");
+}
+function renderStore(){
+  const list = LIBRARY.filter(matches(query));
+  $("#storeGrid").innerHTML = list.length
+    ? list.map(cardHtml).join("")
+    : `<div class="empty"><p>No games match “${query}”.</p></div>`;
+  const n = owned().length;
+  $("#storeCount").textContent = n + " of " + LIBRARY.length + " installed";
+}
+function setView(v){
+  view = v;
+  $("#navLibrary").classList.toggle("active", v==="library");
+  $("#navStore").classList.toggle("active", v==="store");
+  $("#navCommunity").classList.toggle("active", v==="community");
+  $("#libView").classList.toggle("hidden", v!=="library");
+  $("#storeView").classList.toggle("hidden", v!=="store");
+  $("#communityView").classList.toggle("hidden", v!=="community");
+  render();
+}
+function render(){
+  renderHero();
+  renderSidebar();
+  if(view==="store") renderStore();
+  else if(view==="community"){ /* static */ }
+  else renderLibrary();
+  const n = owned().length;
+  $("#sbGames").textContent = n + (n===1?" game installed":" games installed");
+}
+
+/* ---------- Install ---------- */
+function install(id, btn){
+  installed.add(id);
+  saveInstalled();
+  if(btn){
+    btn.textContent = "✓ IN LIBRARY";
+    btn.disabled = true;
+    btn.classList.remove("play"); btn.classList.add("blue");
+  }
+  render();
 }
 
 /* ---------- Launch / Modal ---------- */
 function launch(g){
-  if(g.type==="html"){
-    window.location.href=g.page;
-  } else {
-    // source game: open details so the player can grab it
-    openModal(g);
-  }
+  if(g.type==="html"){ window.location.href = g.page; }
+  else { openModal(g); }
 }
-
 function openModal(g){
-  $("#mCover").style.background=g.cover;
-  $("#mCover").textContent=g.icon;
-  $("#mEyebrow").textContent=(g.type==="source"?"Source package":"Instant play")+" · "+g.fmt;
-  $("#mTitle").textContent=g.title;
-  $("#mSub").textContent=g.subtitle;
-  $("#mTags").innerHTML=g.tags.map(t=>tagHtml(t,true)).join("");
-  $("#mDesc").textContent=g.desc;
+  $("#mCover").style.background = g.cover;
+  $("#mCover").textContent = g.icon;
+  $("#mEyebrow").textContent = (g.type==="source"?"Source package":"Instant play")+" · "+g.fmt;
+  $("#mTitle").textContent = g.title;
+  $("#mSub").textContent = g.subtitle;
+  $("#mTags").innerHTML = g.tags.map(t=>tagHtml(t,true)).join("");
+  $("#mDesc").textContent = g.desc;
 
-  let actions="";
+  let actions = "";
+  if(!isInstalled(g.id)) actions += `<button class="btn play" data-get="${g.id}">+ ADD TO LIBRARY</button>`;
   if(g.type==="source"){
-    actions=`<a class="btn play" href="${g.file}" download>▼ DOWNLOAD .ZIP</a>
-             <button class="btn blue" id="mCopy">⧉ Copy run commands</button>`;
+    actions += `<a class="btn blue" href="${g.file}" download>▼ DOWNLOAD .ZIP</a>
+                <button class="btn ghost" id="mCopy">⧉ Copy run commands</button>`;
   } else {
-    actions=`<button class="btn play" id="mPlay">▶ PLAY NOW</button>
-             <a class="btn ghost" href="${g.page}" target="_blank" rel="noopener">↗ Open in new tab</a>`;
+    actions += `<button class="btn blue" id="mPlay">▶ PLAY NOW</button>
+                <a class="btn ghost" href="${g.page}" target="_blank" rel="noopener">↗ Open in new tab</a>`;
   }
-  $("#mActions").innerHTML=actions;
+  $("#mActions").innerHTML = actions;
   $("#mRuns").innerHTML = g.type==="source" ? RUN_STEPS_HTML : "";
 
   if(g.type==="source"){
-    $("#mCopy").onclick=()=>{
+    $("#mCopy").onclick = () => {
       navigator.clipboard?.writeText("npm install\nnpx drizzle-kit push\nnpm run dev").then(()=>{
-        $("#mCopy").textContent="✓ Copied!";
+        $("#mCopy").textContent = "✓ Copied!";
       }).catch(()=>{});
     };
   } else {
-    $("#mPlay").onclick=()=>window.location.href=g.page;
+    $("#mPlay").onclick = () => window.location.href = g.page;
   }
-
   $("#overlay").classList.remove("hidden");
 }
-function closeModal(){$("#overlay").classList.add("hidden")}
-$("#mClose").onclick=closeModal;
-$("#overlay").onclick=e=>{if(e.target===$("#overlay"))closeModal()};
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+function closeModal(){ $("#overlay").classList.add("hidden"); }
 
-/* ---------- Search ---------- */
-$("#search").addEventListener("input",e=>renderGrid(e.target.value.trim()));
+/* ---------- Events (delegated) ---------- */
+document.addEventListener("click", e=>{
+  const t = e.target.closest("[data-get],[data-launch],[data-info],.lib-item");
+  if(!t) return;
+  if(t.classList.contains("lib-item")){
+    const g = LIBRARY.find(x=>x.id===t.dataset.id);
+    if(g) openModal(g);
+    return;
+  }
+  const id = t.dataset.get || t.dataset.launch || t.dataset.info;
+  const g = LIBRARY.find(x=>x.id===id);
+  if(!g) return;
+  if(t.dataset.get) install(g.id, t);
+  else if(t.dataset.launch) launch(g);
+  else if(t.dataset.info) openModal(g);
+});
+$("#mClose").onclick = closeModal;
+$("#overlay").onclick = e => { if(e.target===$("#overlay")) closeModal(); };
+document.addEventListener("keydown", e => { if(e.key==="Escape") closeModal(); });
+
+$("#navLibrary").onclick = e => { e.preventDefault(); setView("library"); };
+$("#navStore").onclick = e => { e.preventDefault(); setView("store"); };
+$("#navCommunity").onclick = e => { e.preventDefault(); setView("community"); };
+
+$("#search").addEventListener("input", e => { query = e.target.value; render(); });
 
 /* ---------- Init ---------- */
-renderHero();
-renderLists();
-renderGrid();
+setView("library");
 </script>
 </body>
 </html>
