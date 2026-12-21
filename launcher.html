@@ -180,6 +180,18 @@ a{color:inherit;text-decoration:none}
   .hero h1{font-size:30px}
   .nav a{padding:8px 9px}
 }
+
+/* ---------- Favourite + recently played ---------- */
+.card .cover .fav{position:absolute;top:8px;left:8px;width:24px;height:24px;display:grid;place-items:center;font-size:15px;background:#0009;border:1px solid #ffffff22;border-radius:50%;color:#ffd24a;cursor:pointer;line-height:1}
+.card .cover .fav:not(.on){color:#e8eef5}
+.card .cover .fav:hover{background:#000c}
+.recent-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.recent-row::-webkit-scrollbar{height:8px}
+.recent-row::-webkit-scrollbar-thumb{background:#2a3f5a;border-radius:4px}
+.recent-tile{flex:none;width:136px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer}
+.recent-tile .cover{height:76px;border-radius:5px;display:grid;place-items:center;font-size:34px;color:#fff;text-shadow:0 2px 8px #000a;box-shadow:inset 0 -20px 34px #00000066}
+.recent-tile:hover .cover{outline:2px solid var(--blue);outline-offset:1px}
+.recent-tile .rt-title{display:block;font-size:11px;margin-top:6px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -219,6 +231,10 @@ a{color:inherit;text-decoration:none}
       <!-- LIBRARY VIEW -->
       <div id="libView">
         <section class="hero" id="hero"></section>
+        <div id="recentWrap" class="hidden">
+          <div class="sec-head"><h2>RECENTLY PLAYED</h2></div>
+          <div class="recent-row" id="recentRow"></div>
+        </div>
         <div class="sec-head">
           <h2>YOUR GAMES</h2>
           <span class="count" id="libCount"></span>
@@ -349,6 +365,35 @@ let installed = new Set();
 try { installed = new Set(JSON.parse(localStorage.getItem(STORE_KEY)||"[]")); } catch(_) {}
 function saveInstalled(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify([...installed])); }catch(_){} }
 
+// Recently played timestamps (id -> epoch ms).
+const RECENT_KEY = "piti-recent";
+const recent = {};
+try { Object.assign(recent, JSON.parse(localStorage.getItem(RECENT_KEY)||"{}")); } catch(_) {}
+function touchRecent(id){
+  recent[id] = Date.now();
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch(_) {}
+}
+function toggleFav(id){
+  if(favs.has(id)) favs.delete(id); else favs.add(id);
+  try { localStorage.setItem("piti-favs", JSON.stringify([...favs])); } catch(_) {}
+  render();
+}
+function renderRecent(){
+  const wrap = $("#recentWrap");
+  const games = Object.keys(recent)
+    .filter(id => installed.has(id))
+    .sort((a,b) => recent[b] - recent[a])
+    .slice(0,8)
+    .map(id => LIBRARY.find(g => g.id===id))
+    .filter(Boolean);
+  if(games.length === 0){ wrap.classList.add("hidden"); return; }
+  wrap.classList.remove("hidden");
+  $("#recentRow").innerHTML = games.map(g => `<button class="recent-tile" data-launch="${g.id}">
+      <span class="cover" style="background:${g.cover}">${g.icon}</span>
+      <span class="rt-title">${g.title}</span>
+    </button>`).join("");
+}
+
 let view = "library";
 let query = "";
 
@@ -416,8 +461,9 @@ function primaryBtn(g){
   return `<button class="btn play mini" data-launch="${g.id}">▶ PLAY</button>`;
 }
 function cardHtml(g){
+  const faved = favs.has(g.id);
   return `<article class="card">
-    <div class="cover" style="background:${g.cover}">${g.icon}<span class="fmt">${g.fmt}</span></div>
+    <div class="cover" style="background:${g.cover}">${g.icon}<span class="fmt">${g.fmt}</span><span class="fav ${faved?'on':''}" data-fav="${g.id}" title="Toggle favourite">${faved?'★':'☆'}</span></div>
     <div class="info">
       <h3>${g.title}</h3>
       <div class="st">${g.subtitle}</div>
@@ -443,6 +489,7 @@ function renderLibrary(){
   }
   const n = owned().length;
   $("#libCount").textContent = n + (n===1?" game":" games");
+  renderRecent();
 }
 function renderStore(){
   const list = LIBRARY.filter(matches(query));
@@ -476,6 +523,7 @@ function render(){
 function install(id, btn){
   installed.add(id);
   saveInstalled();
+  touchRecent(id);
   if(btn){
     btn.textContent = "✓ IN LIBRARY";
     btn.disabled = true;
@@ -486,6 +534,7 @@ function install(id, btn){
 
 /* ---------- Launch / Modal ---------- */
 function launch(g){
+  touchRecent(g.id);
   if(g.type==="html"){ window.location.href = g.page; }
   else { openModal(g); }
 }
@@ -507,6 +556,7 @@ function openModal(g){
     actions += `<button class="btn blue" id="mPlay">▶ PLAY NOW</button>
                 <a class="btn ghost" href="${g.page}" target="_blank" rel="noopener">↗ Open in new tab</a>`;
   }
+  actions += `<button class="btn ghost" data-fav="${g.id}">${favs.has(g.id)?'★ Favourited':'☆ Favourite'}</button>`;
   $("#mActions").innerHTML = actions;
   $("#mRuns").innerHTML = g.type==="source" ? RUN_STEPS_HTML : "";
 
@@ -525,8 +575,14 @@ function closeModal(){ $("#overlay").classList.add("hidden"); }
 
 /* ---------- Events (delegated) ---------- */
 document.addEventListener("click", e=>{
-  const t = e.target.closest("[data-get],[data-launch],[data-info],.lib-item");
+  const t = e.target.closest("[data-fav],[data-get],[data-launch],[data-info],.lib-item");
   if(!t) return;
+  if(t.hasAttribute("data-fav")){
+    const id = t.dataset.fav;
+    toggleFav(id);
+    if(t.closest("#overlay")) t.textContent = favs.has(id) ? '★ Favourited' : '☆ Favourite';
+    return;
+  }
   if(t.classList.contains("lib-item")){
     const g = LIBRARY.find(x=>x.id===t.dataset.id);
     if(g) openModal(g);
