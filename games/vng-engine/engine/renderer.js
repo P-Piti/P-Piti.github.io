@@ -1,8 +1,8 @@
 /**
  * VNG v0.1 — Three.js Renderer System
  * 
- * 3D rendering with Three.js: map visualization, player models (capsules),
- * lighting, and camera. First-person or top-down perspective.
+ * 3D rendering with Three.js: open-air shooting range, player models,
+ * targets, lighting, and camera. First-person or top-down perspective.
  */
 
 export class RendererSystem {
@@ -13,17 +13,15 @@ export class RendererSystem {
     this.camera = null;
     this.renderer = null;
     this.playerMeshes = new Map();
-    this.itemMeshes = new Map();
-    this.crateMeshes = new Map();
-    this.bodyMeshes = new Map();
-    this.mapGroup = null;
+    this.targetMeshes = new Map();
     this.mode = 'topdown';   // 'topdown' or 'fps'
+    this.groundMesh = null;
   }
 
   init(engine) {
     this.engine = engine;
     this._setupThreeJS();
-    this._buildMap();
+    this._buildRange();
   }
 
   _setupThreeJS() {
@@ -35,8 +33,8 @@ export class RendererSystem {
 
     // Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0a0b0f);
-    this.scene.fog = new THREE.Fog(0x0a0b0f, 30, 80);
+    this.scene.background = new THREE.Color(0x87CEEB); // Sky blue
+    this.scene.fog = new THREE.Fog(0x87CEEB, 50, 150);
 
     // Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -52,29 +50,24 @@ export class RendererSystem {
     // Camera (top-down initially)
     const aspect = this.canvas.clientWidth / this.canvas.clientHeight;
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 200);
-    this.camera.position.set(0, 40, 20);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.position.set(50, 60, 30);
+    this.camera.lookAt(50, 0, 30);
 
     // Lighting
-    const ambient = new THREE.AmbientLight(0x334455, 0.6);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
     this.scene.add(ambient);
 
-    const dirLight = new THREE.DirectionalLight(0xffeedd, 1.2);
-    dirLight.position.set(20, 30, 10);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(50, 80, 30);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(2048, 2048);
     dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 80;
-    dirLight.shadow.camera.left = -40;
-    dirLight.shadow.camera.right = 40;
-    dirLight.shadow.camera.top = 40;
-    dirLight.shadow.camera.bottom = -40;
+    dirLight.shadow.camera.far = 150;
+    dirLight.shadow.camera.left = -60;
+    dirLight.shadow.camera.right = 60;
+    dirLight.shadow.camera.top = 60;
+    dirLight.shadow.camera.bottom = -60;
     this.scene.add(dirLight);
-
-    // Point light for atmosphere
-    const pointLight = new THREE.PointLight(0xff6644, 0.4, 40);
-    pointLight.position.set(0, 10, 0);
-    this.scene.add(pointLight);
 
     // Handle resize
     window.addEventListener('resize', () => this._resize());
@@ -91,63 +84,87 @@ export class RendererSystem {
     }
   }
 
-  _buildMap() {
+  _buildRange() {
     const THREE = window.THREE;
     if (!THREE || !this.engine?.world) return;
 
     const world = this.engine.world;
-    this.mapGroup = new THREE.Group();
 
-    // Floor
-    const floorGeo = new THREE.PlaneGeometry(world.worldW, world.worldD);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1c22,
+    // Ground plane
+    const groundGeo = new THREE.PlaneGeometry(world.worldW, world.worldD);
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: 0x4a7c4e, // Grass green
       roughness: 0.9,
-      metalness: 0.1,
+      metalness: 0.0,
     });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(world.worldW / 2, 0, world.worldD / 2);
-    floor.receiveShadow = true;
-    this.mapGroup.add(floor);
+    this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    this.groundMesh.rotation.x = -Math.PI / 2;
+    this.groundMesh.position.set(world.worldW / 2, 0, world.worldD / 2);
+    this.groundMesh.receiveShadow = true;
+    this.scene.add(this.groundMesh);
 
-    // Walls
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a3d45, roughness: 0.7 });
-    const wallHeight = 3;
+    // Boundary markers (fence posts)
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.8 });
+    const postGeo = new THREE.CylinderGeometry(0.15, 0.15, 2, 8);
+    
+    for (let x = 0; x <= world.worldW; x += 10) {
+      const post1 = new THREE.Mesh(postGeo, postMat);
+      post1.position.set(x, 1, 0);
+      post1.castShadow = true;
+      this.scene.add(post1);
 
+      const post2 = new THREE.Mesh(postGeo, postMat);
+      post2.position.set(x, 1, world.worldD);
+      post2.castShadow = true;
+      this.scene.add(post2);
+    }
+
+    for (let z = 0; z <= world.worldD; z += 10) {
+      const post1 = new THREE.Mesh(postGeo, postMat);
+      post1.position.set(0, 1, z);
+      post1.castShadow = true;
+      this.scene.add(post1);
+
+      const post2 = new THREE.Mesh(postGeo, postMat);
+      post2.position.set(world.worldW, 1, z);
+      post2.castShadow = true;
+      this.scene.add(post2);
+    }
+
+    // Distance markers on the ground
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
+    for (let dist = 10; dist < world.worldW; dist += 10) {
+      const markerGeo = new THREE.PlaneGeometry(0.3, 0.3);
+      const marker = new THREE.Mesh(markerGeo, markerMat);
+      marker.rotation.x = -Math.PI / 2;
+      marker.position.set(dist, 0.01, 30);
+      this.scene.add(marker);
+    }
+
+    // Cover boxes
+    const coverMat = new THREE.MeshStandardMaterial({ color: 0x654321, roughness: 0.7 });
     for (const box of world.staticBoxes) {
       const w = box.maxX - box.minX;
       const d = box.maxZ - box.minZ;
-      const geo = new THREE.BoxGeometry(w, wallHeight, d);
-      const mesh = new THREE.Mesh(geo, wallMat);
+      const geo = new THREE.BoxGeometry(w, 2, d);
+      const mesh = new THREE.Mesh(geo, coverMat);
       mesh.position.set(
         (box.minX + box.maxX) / 2,
-        wallHeight / 2,
+        1,
         (box.minZ + box.maxZ) / 2
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      this.mapGroup.add(mesh);
+      this.scene.add(mesh);
     }
 
-    // Spawn markers
-    const spawnMat = new THREE.MeshBasicMaterial({ color: 0x44ff88, transparent: true, opacity: 0.3 });
-    for (const spawn of world.spawns) {
-      const geo = new THREE.CircleGeometry(0.4, 16);
-      const mesh = new THREE.Mesh(geo, spawnMat);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(spawn.x, 0.01, spawn.z);
-      this.mapGroup.add(mesh);
-    }
-
-    // Center the scene
-    const cx = world.worldW / 2;
-    const cz = world.worldD / 2;
-    this.mapGroup.position.set(0, 0, 0);
-    this.camera?.position.set(cx, 40, cz + 20);
-    this.camera?.lookAt(cx, 0, cz);
-
-    this.scene.add(this.mapGroup);
+    // Spawn marker
+    const spawnMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.4 });
+    const spawnGeo = new THREE.CircleGeometry(1, 16);
+    const spawnMesh = new THREE.Mesh(spawnGeo, spawnMat);
+    spawnMesh.rotation.x = -Math.PI / 2;
+    spawnMesh.position.set(world.spawns[0].x, 0.02, world.spawns[0].z);
+    this.scene.add(spawnMesh);
   }
 
   render(dt, engine) {
@@ -157,6 +174,10 @@ export class RendererSystem {
 
     // Update player meshes
     this._updatePlayerMeshes(engine, THREE);
+    
+    // Update target meshes
+    this._updateTargetMeshes(engine, THREE);
+    
     this._updateCamera(engine);
 
     this.renderer.render(this.scene, this.camera);
@@ -214,14 +235,80 @@ export class RendererSystem {
     }
   }
 
+  _updateTargetMeshes(engine, THREE) {
+    if (!engine.targetManager) return;
+    
+    const currentIds = new Set();
+    
+    for (const target of engine.targetManager.targets) {
+      currentIds.add(target.id);
+      let mesh = this.targetMeshes.get(target.id);
+
+      if (!mesh) {
+        // Target: red cylinder on a stand
+        const group = new THREE.Group();
+        
+        // Stand
+        const standGeo = new THREE.CylinderGeometry(0.1, 0.1, 1.5, 8);
+        const standMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const stand = new THREE.Mesh(standGeo, standMat);
+        stand.position.y = 0.75;
+        stand.castShadow = true;
+        group.add(stand);
+        
+        // Target body
+        const bodyGeo = new THREE.CylinderGeometry(0.4, 0.4, 1.2, 16);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: 0xff0000,
+          roughness: 0.6,
+          emissive: 0x330000,
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 1.8;
+        body.castShadow = true;
+        group.add(body);
+        
+        mesh = group;
+        this.scene.add(mesh);
+        this.targetMeshes.set(target.id, mesh);
+      }
+
+      mesh.position.set(target.x, 0, target.z);
+      
+      // Update target appearance based on health
+      if (!target.alive) {
+        mesh.children[1].material.color.set(0x444444);
+        mesh.children[1].material.emissive.set(0x000000);
+        mesh.children[1].scale.set(1, 0.3, 1);
+        mesh.children[1].position.y = 0.3;
+      } else {
+        mesh.children[1].material.color.set(0xff0000);
+        mesh.children[1].material.emissive.set(0x330000);
+        mesh.children[1].scale.set(1, 1, 1);
+        mesh.children[1].position.y = 1.8;
+      }
+    }
+
+    // Remove stale target meshes
+    for (const [id, mesh] of this.targetMeshes) {
+      if (!currentIds.has(id)) {
+        this.scene.remove(mesh);
+        mesh.traverse(child => {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) child.material.dispose();
+        });
+        this.targetMeshes.delete(id);
+      }
+    }
+  }
+
   _updateCamera(engine) {
     if (!this.camera || !engine.world) return;
-    const world = engine.world;
-    const cx = world.worldW / 2;
-    const cz = world.worldD / 2;
 
     if (this.mode === 'topdown') {
-      this.camera.position.set(cx, 40, cz + 20);
+      const cx = engine.world.worldW / 2;
+      const cz = engine.world.worldD / 2;
+      this.camera.position.set(cx, 60, cz + 30);
       this.camera.lookAt(cx, 0, cz);
     } else if (this.mode === 'fps') {
       // Follow first alive player

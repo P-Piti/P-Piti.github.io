@@ -40,17 +40,19 @@ export class GameClock {
 }
 
 // ── Phase Manager ────────────────────────────────────────────────────────────
+// Sandbox mode: phases are disabled, always stays in ACTIVE
 export class PhaseManager {
   constructor(config = {}) {
-    this.phase = PHASE.WAITING;
-    this.phaseEnd = 0;           // timestamp when current phase expires
-    this.roundEnd = 0;           // timestamp when active round expires
-    this.prepDuration = config.prepDuration ?? 10_000;   // ms
-    this.roundDuration = config.roundDuration ?? 180_000; // ms (3 min)
-    this.endDuration = config.endDuration ?? 8_000;       // ms
+    // Always active in sandbox mode
+    this.phase = PHASE.ACTIVE;
+    this.phaseEnd = 0;
+    this.roundEnd = 0;
+    this.prepDuration = config.prepDuration ?? 10_000;
+    this.roundDuration = config.roundDuration ?? 180_000;
+    this.endDuration = config.endDuration ?? 8_000;
     this.winner = null;
     this.winReason = null;
-    this._listeners = new Map(); // phase → [cb]
+    this._listeners = new Map();
   }
 
   on(phase, cb) {
@@ -63,63 +65,29 @@ export class PhaseManager {
     for (const cb of cbs) cb(data);
   }
 
-  /** Transition to a new phase. */
+  /** No-op in sandbox mode — phases are disabled */
   transition(newPhase, now) {
-    const old = this.phase;
-    this.phase = newPhase;
-
-    switch (newPhase) {
-      case PHASE.PREP:
-        this.phaseEnd = now + this.prepDuration;
-        break;
-      case PHASE.ACTIVE:
-        this.roundEnd = now + this.roundDuration;
-        this.phaseEnd = 0;
-        break;
-      case PHASE.ENDED:
-        this.phaseEnd = now + this.endDuration;
-        break;
-      case PHASE.WAITING:
-        this.phaseEnd = 0;
-        this.roundEnd = 0;
-        this.winner = null;
-        this.winReason = null;
-        break;
-    }
-    this._emit(newPhase, { from: old, now });
+    // Phases disabled in sandbox — always ACTIVE
+    return;
   }
 
-  /** Check if current phase has expired; auto-transition. */
+  /** No-op in sandbox mode */
   update(now) {
-    if (this.phaseEnd && now >= this.phaseEnd) {
-      switch (this.phase) {
-        case PHASE.PREP:
-          this.transition(PHASE.ACTIVE, now);
-          break;
-        case PHASE.ENDED:
-          this.transition(PHASE.WAITING, now);
-          break;
-      }
-    }
-    if (this.phase === PHASE.ACTIVE && now >= this.roundEnd) {
-      this.transition(PHASE.ENDED, now);
-    }
+    // No phase transitions in sandbox
   }
 
-  /** Force end the round with a winner. */
+  /** No-op in sandbox mode */
   endRound(winner, reason, now) {
-    this.winner = winner;
-    this.winReason = reason;
-    this.transition(PHASE.ENDED, now);
+    return;
   }
 
   getSnapshot(now) {
     return {
-      phase: this.phase,
-      phaseLeft: this.phaseEnd ? Math.max(0, this.phaseEnd - now) : 0,
-      roundLeft: this.phase === PHASE.ACTIVE ? Math.max(0, this.roundEnd - now) : 0,
-      winner: this.winner,
-      winReason: this.winReason,
+      phase: this.phase,       // always ACTIVE
+      phaseLeft: 0,
+      roundLeft: 0,
+      winner: null,
+      winReason: null,
     };
   }
 }
