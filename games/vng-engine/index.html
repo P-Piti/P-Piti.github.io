@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="VNG v0.1 — Versatile Next-gen Game Engine. Built from the architecture of the Homicide browser game.">
-  <title>VNG v0.1 — Game Engine</title>
+  <meta name="description" content="VNG v0.1 — Shooting Range Sandbox. Test all Homicide weapons and mechanics in an open-air range.">
+  <title>VNG v0.1 — Shooting Range</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
   <!-- Three.js from CDN -->
@@ -27,17 +27,16 @@
     <!-- Title -->
     <div class="vng-title">
       <h1>VNG v0.1</h1>
-      <p>Versatile Next-gen Game Engine</p>
+      <p>Shooting Range Sandbox</p>
     </div>
 
     <!-- Stats -->
     <div class="vng-stats" id="stats-panel">
       FPS: <span id="stat-fps">--</span><br>
       Ticks: <span id="stat-ticks">0</span><br>
-      Entities: <span id="stat-entities">0</span><br>
       Players: <span id="stat-players">0</span><br>
-      Map: <span id="stat-map">--</span><br>
-      Phase: <span id="stat-phase">waiting</span>
+      Targets: <span id="stat-targets">0</span><br>
+      Mode: <span id="stat-mode">Sandbox</span>
     </div>
 
     <!-- Weapon Slots -->
@@ -51,10 +50,9 @@
     <!-- Controls -->
     <div class="vng-controls">
       <button class="vng-btn accent" onclick="spawnBot()">+ Add Bot</button>
-      <button class="vng-btn amber" onclick="togglePhase()">Start Round</button>
-      <button class="vng-btn" onclick="switchMap()">Switch Map</button>
+      <button class="vng-btn amber" onclick="resetTargets()">↺ Reset Targets</button>
       <button class="vng-btn" onclick="toggleCamera()">Toggle View</button>
-      <button class="vng-btn" onclick="resetGame()">Reset</button>
+      <button class="vng-btn" onclick="giveAllWeapons()">⚔ Give All Weapons</button>
     </div>
 
     <!-- Key hints -->
@@ -67,6 +65,11 @@
       <kbd>Tab</kbd> Player List &nbsp;
       <kbd>C</kbd> Crouch
     </div>
+
+    <!-- Hit counter -->
+    <div class="vng-hitcounter" id="hit-counter">
+      Hits: <span id="hit-count">0</span>
+    </div>
   </div>
 
   <script type="module">
@@ -74,41 +77,41 @@
     window.THREE = THREE;
 
     import {
-      Engine, EntityManager, World, MAPS,
+      Engine, EntityManager, World, TargetManager,
       createPlayer, createTransform, genId,
       PhysicsSystem, WeaponSystem, HealthSystem,
       AISystem, NetworkSystem, RendererSystem,
-      HUDRenderer, UIState, PHASE,
+      HUDRenderer, UIState,
       WEAPONS, addWeapon, selectSlot, startReload, tryFire,
       applyDamage, getSpeedMultiplier,
       dist2D, angleTo, hasLineOfSight,
-      createRoom, listRooms, buildRoomSnapshot,
       VERSION, ENGINE_NAME,
     } from './engine/index.js';
 
     // ── Global Game State ──────────────────────────────────────────────────
-    const maps = Object.keys(MAPS);
-    let currentMapIdx = 0;
     let game = null;
     let localPlayer = null;
     let isPointerLocked = false;
     const keys = {};
-    const mouse = { dx: 0, dy: 0 };
+    let hitCount = 0;
 
     // ── Initialize ─────────────────────────────────────────────────────────
-    function initGame(mapKey) {
+    function initGame() {
       if (game) game.stop();
 
       const canvas = document.getElementById('game-canvas');
       const hudCanvas = document.getElementById('hud-canvas');
 
-      const engine = new Engine({ tickRate: 20, prepDuration: 5000, roundDuration: 60000, endDuration: 5000 });
-      const world = new World(mapKey);
+      const engine = new Engine({ tickRate: 20 });
+      const world = new World();
       engine.world = world;
-      engine.doors = world.doors.map(d => ({ ...d }));
+      engine.doors = [];
 
       const entityManager = new EntityManager();
       engine.entityManager = entityManager;
+
+      const targetManager = new TargetManager();
+      engine.targetManager = targetManager;
 
       // Systems
       const physics = new PhysicsSystem();
@@ -138,47 +141,30 @@
       localPlayer.network.key = 'local-' + Math.random().toString(36).slice(2, 10);
       entityManager.add(localPlayer);
 
-      // Give player some weapons
+      // Give player starting weapons
       addWeapon(localPlayer, 'glock');
       addWeapon(localPlayer, 'ak47');
       addWeapon(localPlayer, 'shotgun');
       localPlayer.inventory.selected = 1;
 
-      // Add bots
-      const botNames = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'];
-      const botColors = ['#ff4444', '#4488ff', '#ff8844', '#aa44ff', '#44ffaa', '#ffff44'];
-      for (let i = 0; i < 4; i++) {
-        const bSpawn = world.getRandomSpawn();
-        const bot = createPlayer(botNames[i], botColors[i], i % 4);
-        bot.transform.x = bSpawn.x;
-        bot.transform.z = bSpawn.z;
-        bot.network.key = 'bot-' + Math.random().toString(36).slice(2, 10);
-        addWeapon(bot, 'glock');
-        addWeapon(bot, 'ak47');
-        entityManager.add(bot);
-        ai.addBot(bot);
-      }
+      // Update targets each tick
+      engine.onTick(() => {
+        targetManager.update(1 / engine.config.tickRate);
+      });
 
-      game = { engine, world, entityManager, physics, weapons, health, ai, network, renderer, hud };
+      game = { engine, world, entityManager, targetManager, physics, weapons, health, ai, network, renderer, hud };
       engine.start();
 
       // Update stats display
       updateStats();
       setInterval(updateStats, 500);
-
-      // Start phase after delay
-      setTimeout(() => {
-        engine.phases.transition(PHASE.PREP, Date.now());
-      }, 2000);
     }
 
     function updateStats() {
       if (!game) return;
       document.getElementById('stat-ticks').textContent = game.engine.clock.ticks;
-      document.getElementById('stat-entities').textContent = game.entityManager.entities.size;
       document.getElementById('stat-players').textContent = game.entityManager.players.size;
-      document.getElementById('stat-map').textContent = game.world.name;
-      document.getElementById('stat-phase').textContent = game.engine.phases.phase;
+      document.getElementById('stat-targets').textContent = game.targetManager.targets.filter(t => t.alive).length + '/' + game.targetManager.targets.length;
 
       // Simple FPS counter
       const fps = Math.round(1 / Math.max(0.001, game.engine.clock.dt));
@@ -214,6 +200,29 @@
                 applyDamage(hit.target, hit.limb, hit.damage);
                 if (!hit.target.health.alive) {
                   localPlayer.identity.kills++;
+                }
+              } else {
+                // Check if hit a target
+                const t = localPlayer.transform;
+                const dx = -Math.sin(t.yaw);
+                const dz = -Math.cos(t.yaw);
+                const range = WEAPONS[result.weapon]?.range ?? 50;
+                
+                // Raycast to find target
+                for (let dist = 1; dist < range; dist += 0.5) {
+                  const checkX = t.x + dx * dist;
+                  const checkZ = t.z + dz * dist;
+                  const target = game.targetManager.checkHit(checkX, checkZ, 0.5);
+                  if (target) {
+                    const killed = target.hit(hit.damage || 25);
+                    hitCount++;
+                    document.getElementById('hit-count').textContent = hitCount;
+                    if (killed) {
+                      // Flash effect
+                      console.log('Target destroyed!');
+                    }
+                    break;
+                  }
                 }
               }
             }
@@ -295,9 +304,9 @@
         game.hud.state.blood = localPlayer.health.blood;
         game.hud.state.pain = localPlayer.health.pain;
         game.hud.state.alive = localPlayer.health.alive;
-        game.hud.state.phase = game.engine.phases.phase;
-        game.hud.state.phaseLeft = game.engine.phases.phaseEnd ? Math.max(0, game.engine.phases.phaseEnd - Date.now()) : 0;
-        game.hud.state.roundLeft = game.engine.phases.phase === PHASE.ACTIVE ? Math.max(0, game.engine.phases.roundEnd - Date.now()) : 0;
+        game.hud.state.phase = 'active';
+        game.hud.state.phaseLeft = 0;
+        game.hud.state.roundLeft = 0;
 
         const item = localPlayer.inventory.items[localPlayer.inventory.selected];
         game.hud.state.weapon = item?.w ?? 'fists';
@@ -334,31 +343,14 @@
       const names = ['Ghost', 'Viper', 'Hawk', 'Wolf', 'Cobra', 'Raven'];
       const colors = ['#ff6688', '#66aaff', '#ffaa44', '#cc66ff', '#66ffaa', '#ffff66'];
       const idx = game.entityManager.players.size % names.length;
-      const spawn = game.world.getRandomSpawn();
-      const bot = createPlayer(names[idx], colors[idx], idx % 4);
-      bot.transform.x = spawn.x;
-      bot.transform.z = spawn.z;
-      bot.network.key = 'bot-' + Math.random().toString(36).slice(2, 10);
-      addWeapon(bot, 'glock');
-      addWeapon(bot, 'ak47');
-      game.entityManager.add(bot);
-      game.ai.addBot(bot);
+      game.addBot(names[idx], colors[idx]);
     };
 
-    window.togglePhase = function() {
+    window.resetTargets = function() {
       if (!game) return;
-      const p = game.engine.phases;
-      if (p.phase === PHASE.WAITING || p.phase === PHASE.ENDED) {
-        p.transition(PHASE.PREP, Date.now());
-      } else if (p.phase === PHASE.PREP) {
-        p.transition(PHASE.ACTIVE, Date.now());
-      }
-    };
-
-    window.switchMap = function() {
-      currentMapIdx = (currentMapIdx + 1) % maps.length;
-      initGame(maps[currentMapIdx]);
-      updateWeaponSlots();
+      game.targetManager.resetAll();
+      hitCount = 0;
+      document.getElementById('hit-count').textContent = '0';
     };
 
     window.toggleCamera = function() {
@@ -367,18 +359,23 @@
       r.mode = r.mode === 'topdown' ? 'fps' : 'topdown';
     };
 
-    window.resetGame = function() {
-      initGame(maps[currentMapIdx]);
+    window.giveAllWeapons = function() {
+      if (!localPlayer) return;
+      // Give all weapons
+      const allWeapons = ['glock', 'deagle', 'mp5', 'ak47', 'shotgun', 'knife', 'baton'];
+      for (const w of allWeapons) {
+        addWeapon(localPlayer, w);
+      }
       updateWeaponSlots();
     };
 
     // ── Boot ───────────────────────────────────────────────────────────────
-    initGame('warehouse');
+    initGame();
     updateWeaponSlots();
     frameLoop();
 
-    console.log(`%c${ENGINE_NAME} v${VERSION}`, 'color: #ef4444; font-size: 20px; font-weight: bold;');
-    console.log('Game engine initialized. Press 1-4 to switch weapons, click to fire.');
+    console.log(`%c${ENGINE_NAME} v${VERSION} — Shooting Range Sandbox`, 'color: #ef4444; font-size: 20px; font-weight: bold;');
+    console.log('Sandbox mode: no rounds, no phases. Test all weapons freely.');
   </script>
 </body>
 </html>

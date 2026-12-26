@@ -4,14 +4,19 @@
  * Main entry point. Assembles all systems, creates the game world,
  * and provides the public API for building games on top of VNG.
  * 
- * Architecture inspired by the Homicide browser game:
- *   - Fixed-tick game loop with phase management
+ * This is a 1:1 copy of the Homicide browser game mechanics:
+ *   - Fixed-tick game loop
  *   - ECS-lite entity system (players, items, bodies, crates)
- *   - Grid-based world with AABB collision
- *   - Three.js 3D rendering with React-style UI overlay
- *   - Room-based networking with snapshot sync
+ *   - AABB collision and wall-sliding movement
+ *   - Three.js 3D rendering
  *   - Weapon/inventory system with limb-based damage
  *   - Bot AI with state machine behavior
+ *   - Room-based networking with snapshot sync
+ * 
+ * Running in SANDBOX mode:
+ *   - No rounds or phases (always active)
+ *   - Single open-air shooting range map
+ *   - Target dummies for practice
  * 
  * @version 0.1.0
  * @license MIT
@@ -43,7 +48,7 @@ export {
 } from './entity.js';
 
 // ── World ────────────────────────────────────────────────────────────────────
-export { World, MAPS, CELL } from './world.js';
+export { World, Target, TargetManager, RANGE_CONFIG } from './world.js';
 
 // ── Physics ──────────────────────────────────────────────────────────────────
 export {
@@ -112,7 +117,7 @@ export {
 // ── Convenience: create a full game instance ─────────────────────────────────
 import { Engine } from './core.js';
 import { EntityManager, createPlayer } from './entity.js';
-import { World } from './world.js';
+import { World, TargetManager } from './world.js';
 import { PhysicsSystem } from './physics.js';
 import { WeaponSystem } from './weapons.js';
 import { HealthSystem } from './health.js';
@@ -122,28 +127,29 @@ import { RendererSystem } from './renderer.js';
 import { HUDRenderer, UIState } from './ui.js';
 
 /**
- * Create a fully-configured VNG game instance.
+ * Create a fully-configured VNG game instance (sandbox mode).
  * @param {object} config
  * @param {HTMLCanvasElement} config.canvas - Three.js render canvas
  * @param {HTMLCanvasElement} config.hudCanvas - 2D HUD overlay canvas
- * @param {string} config.map - Map key (warehouse, office, depot)
- * @param {object} config.phases - Phase durations { prepDuration, roundDuration, endDuration }
  * @returns {object} Game instance with engine, systems, and helpers
  */
 export function createGame(config = {}) {
   const engine = new Engine({
     tickRate: config.tickRate ?? 20,
-    ...config.phases,
   });
 
-  // Create world
-  const world = new World(config.map ?? 'warehouse');
+  // Create world (shooting range)
+  const world = new World();
   engine.world = world;
-  engine.doors = world.doors.map(d => ({ ...d }));
+  engine.doors = [];
 
   // Entity manager
   const entityManager = new EntityManager();
   engine.entityManager = entityManager;
+
+  // Target manager
+  const targetManager = new TargetManager();
+  engine.targetManager = targetManager;
 
   // Register systems in order
   const physics = new PhysicsSystem();
@@ -185,15 +191,25 @@ export function createGame(config = {}) {
   function addBot(name, color) {
     const spawn = world.getRandomSpawn();
     const player = createPlayer(name, color, Math.floor(Math.random() * 4));
-    player.transform.x = spawn.x;
-    player.transform.z = spawn.z;
+    player.transform.x = spawn.x + (Math.random() - 0.5) * 5;
+    player.transform.z = spawn.z + (Math.random() - 0.5) * 5;
     player.network.key = 'bot-' + Math.random().toString(36).slice(2, 10);
     entityManager.add(player);
     ai.addBot(player);
     return player;
   }
 
-  // Render loop addon
+  // Helper: reset all targets
+  function resetTargets() {
+    targetManager.resetAll();
+  }
+
+  // Update targets each frame
+  engine.onTick(() => {
+    targetManager.update(1 / engine.config.tickRate);
+  });
+
+  // Render loop addon for HUD
   if (hud) {
     engine.onTick(() => {
       const snap = engine.snapshot();
@@ -206,6 +222,7 @@ export function createGame(config = {}) {
     engine,
     world,
     entityManager,
+    targetManager,
     physics,
     weapons,
     health,
@@ -215,6 +232,7 @@ export function createGame(config = {}) {
     hud,
     addPlayer,
     addBot,
+    resetTargets,
 
     start() { engine.start(); },
     stop() { engine.stop(); },
