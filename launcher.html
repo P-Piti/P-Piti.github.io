@@ -209,6 +209,7 @@ a{color:inherit;text-decoration:none}
     <a href="#" id="navLibrary" class="active">LIBRARY</a>
     <a href="#" id="navStore">STORE</a>
     <a href="#" id="navCommunity">COMMUNITY</a>
+    <a href="#" id="navVng">VNG</a>
   </nav>
   <div class="spacer"></div>
   <div class="search">
@@ -267,6 +268,14 @@ a{color:inherit;text-decoration:none}
       <div id="communityView" class="hidden">
         <div class="sec-head"><h2>COMMUNITY</h2></div>
         <div class="empty"><h2>Community</h2><p>Leaderboards, friends and workshops are coming soon.</p></div>
+      </div>
+
+      <!-- VNG VIEW -->
+      <div id="vngView" class="hidden">
+        <div class="sec-head"><h2>VNG ENGINE</h2></div>
+        <div class="empty"><h2>VNG v0.1</h2><p>Versatile Next-gen Game Engine — built from Homicide architecture.</p>
+          <button class="btn blue" id="launchVng">▶ LAUNCH ENGINE</button>
+        </div>
       </div>
     </div>
   </main>
@@ -535,9 +544,11 @@ function setView(v){
   $("#navLibrary").classList.toggle("active", v==="library");
   $("#navStore").classList.toggle("active", v==="store");
   $("#navCommunity").classList.toggle("active", v==="community");
+  $("#navVng").classList.toggle("active", v==="vng");
   $("#libView").classList.toggle("hidden", v!=="library");
   $("#storeView").classList.toggle("hidden", v!=="store");
   $("#communityView").classList.toggle("hidden", v!=="community");
+  $("#vngView").classList.toggle("hidden", v!=="vng");
   render();
 }
 function render(){
@@ -545,6 +556,7 @@ function render(){
   renderSidebar();
   if(view==="store") renderStore();
   else if(view==="community"){ /* static */ }
+  else if(view==="vng"){ /* static */ }
   else renderLibrary();
   const n = owned().length;
   $("#sbGames").textContent = n + (n===1?" game installed":" games installed");
@@ -633,6 +645,9 @@ document.addEventListener("keydown", e => { if(e.key==="Escape") closeModal(); }
 $("#navLibrary").onclick = e => { e.preventDefault(); setView("library"); };
 $("#navStore").onclick = e => { e.preventDefault(); setView("store"); };
 $("#navCommunity").onclick = e => { e.preventDefault(); setView("community"); };
+$("#navVng").onclick = e => { e.preventDefault(); setView("vng"); };
+
+$("#launchVng").onclick = () => { window.location.href = "games/vng-engine/index.html"; };
 
 $("#search").addEventListener("input", e => { query = e.target.value; render(); });
 
