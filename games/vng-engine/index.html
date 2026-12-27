@@ -4,13 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Homicide — 1:1 browser build of the original game. Original client and server room logic, running entirely in the browser with local bot players.">
+  <meta name="description" content="Homicide — 1:1 browser build of the original game.">
   <title>Homicide · Browser Edition</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="og.css">
+  <style>
+    #root:empty::before {
+      content: "Loading game...";
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 18px;
+      color: #666;
+    }
+  </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">Loading game...</div>
   <script src="og.js"></script>
 </body>
 </html>
