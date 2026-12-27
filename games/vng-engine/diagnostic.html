@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VNG Diagnostic</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #f5f5f5;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .error {
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            background: #efe;
+            border: 1px solid #cfc;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .info {
+            background: #eef;
+            border: 1px solid #ccf;
+            color: #33c;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        pre {
+            background: #f8f8f8;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        button {
+            background: #0066cc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0052a3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 VNG Engine Diagnostic Tool</h1>
+    
+    <div class="section">
+        <h2>Step 1: Check File Loading</h2>
+        <div id="file-check"></div>
+        <button onclick="checkFiles()">Check Files</button>
+    </div>
+
+    <div class="section">
+        <h2>Step 2: Test JavaScript Loading</h2>
+        <div id="js-check"></div>
+        <button onclick="testJavaScript()">Test JavaScript</button>
+    </div>
+
+    <div class="section">
+        <h2>Step 3: Load Game</h2>
+        <div id="game-root"></div>
+        <button onclick="loadGame()">Load Game</button>
+    </div>
+
+    <div class="section">
+        <h2>Console Output</h2>
+        <div id="console-output"></div>
+        <button onclick="clearConsole()">Clear Console</button>
+    </div>
+
+    <script>
+        // Capture console output
+        const consoleOutput = document.getElementById('console-output');
+        const originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn,
+            info: console.info
+        };
+
+        function addConsoleMessage(type, args) {
+            const div = document.createElement('div');
+            div.className = type === 'error' ? 'error' : type === 'warn' ? 'info' : 'info';
+            div.innerHTML = `<strong>[${type.toUpperCase()}]</strong> ${Array.from(args).map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')}`;
+            consoleOutput.appendChild(div);
+        }
+
+        console.log = function(...args) {
+            addConsoleMessage('log', args);
+            originalConsole.log.apply(console, args);
+        };
+        console.error = function(...args) {
+            addConsoleMessage('error', args);
+            originalConsole.error.apply(console, args);
+        };
+        console.warn = function(...args) {
+            addConsoleMessage('warn', args);
+            originalConsole.warn.apply(console, args);
+        };
+        console.info = function(...args) {
+            addConsoleMessage('info', args);
+            originalConsole.info.apply(console, args);
+        };
+
+        // Global error handler
+        window.onerror = function(msg, url, line, col, error) {
+            console.error('Global Error:', msg, 'at', url, 'line', line);
+            if (error) {
+                console.error('Stack:', error.stack);
+            }
+        };
+
+        window.addEventListener('unhandledrejection', function(e) {
+            console.error('Unhandled Promise Rejection:', e.reason);
+        });
+
+        // Test functions
+        function checkFiles() {
+            const checkDiv = document.getElementById('file-check');
+            checkDiv.innerHTML = '<p>Checking files...</p>';
+
+            // Check CSS
+            fetch('og.css')
+                .then(r => {
+                    if (r.ok) {
+                        console.log('✓ CSS file loaded successfully');
+                        return r.text();
+                    }
+                    throw new Error('CSS file not found');
+                })
+                .then(css => {
+                    console.log('✓ CSS file size:', css.length, 'bytes');
+                    if (css.includes('color-scheme:light')) {
+                        console.log('✓ Light theme detected in CSS');
+                    }
+                    checkDiv.innerHTML += '<div class="success">✓ CSS file OK</div>';
+                })
+                .catch(err => {
+                    console.error('✗ CSS file error:', err);
+                    checkDiv.innerHTML += '<div class="error">✗ CSS file error: ' + err.message + '</div>';
+                });
+
+            // Check JS
+            fetch('og.js')
+                .then(r => {
+                    if (r.ok) {
+                        console.log('✓ JavaScript file loaded successfully');
+                        return r.text();
+                    }
+                    throw new Error('JavaScript file not found');
+                })
+                .then(js => {
+                    console.log('✓ JavaScript file size:', js.length, 'bytes');
+                    if (js.includes('createRoot')) {
+                        console.log('✓ React detected in JavaScript');
+                    }
+                    if (js.includes('window.onerror')) {
+                        console.log('✓ Error handler detected in JavaScript');
+                    }
+                    checkDiv.innerHTML += '<div class="success">✓ JavaScript file OK</div>';
+                })
+                .catch(err => {
+                    console.error('✗ JavaScript file error:', err);
+                    checkDiv.innerHTML += '<div class="error">✗ JavaScript file error: ' + err.message + '</div>';
+                });
+        }
+
+        function testJavaScript() {
+            const checkDiv = document.getElementById('js-check');
+            checkDiv.innerHTML = '<p>Loading JavaScript...</p>';
+
+            const script = document.createElement('script');
+            script.src = 'og.js';
+            
+            script.onload = function() {
+                console.log('✓ JavaScript loaded successfully');
+                checkDiv.innerHTML = '<div class="success">✓ JavaScript loaded</div>';
+                
+                // Check for global variables
+                setTimeout(() => {
+                    console.log('Checking for React...');
+                    if (typeof window.React !== 'undefined' || typeof React !== 'undefined') {
+                        console.log('✓ React is available');
+                    } else {
+                        console.log('⚠️ React might not be globally available');
+                    }
+                }, 100);
+            };
+            
+            script.onerror = function(err) {
+                console.error('✗ JavaScript failed to load:', err);
+                checkDiv.innerHTML = '<div class="error">✗ JavaScript failed to load</div>';
+            };
+            
+            document.head.appendChild(script);
+        }
+
+        function loadGame() {
+            const gameRoot = document.getElementById('game-root');
+            gameRoot.innerHTML = '<div id="root"></div>';
+            
+            console.log('Attempting to load game...');
+            
+            // Load CSS
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = 'og.css';
+            document.head.appendChild(link);
+            
+            // Load JS
+            const script = document.createElement('script');
+            script.src = 'og.js';
+            
+            script.onload = function() {
+                console.log('✓ Game script loaded');
+                gameRoot.innerHTML += '<div class="success">✓ Game loaded - check above for the game</div>';
+            };
+            
+            script.onerror = function(err) {
+                console.error('✗ Game script failed:', err);
+                gameRoot.innerHTML = '<div class="error">✗ Game failed to load</div>';
+            };
+            
+            document.body.appendChild(script);
+        }
+
+        function clearConsole() {
+            consoleOutput.innerHTML = '';
+        }
+
+        console.log('Diagnostic tool ready. Click buttons to test.');
+    </script>
+</body>
+</html>
