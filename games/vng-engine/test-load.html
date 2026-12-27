@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Load</title>
+</head>
+<body>
+    <h1>Testing Game Load</h1>
+    <div id="test-result"></div>
+    <script>
+        console.log("Test script starting...");
+        try {
+            // Test if basic JavaScript works
+            document.getElementById("test-result").innerHTML = "JavaScript works!";
+            
+            // Try to load the game
+            var script = document.createElement("script");
+            script.src = "og.js";
+            script.onload = function() {
+                console.log("og.js loaded successfully");
+                document.getElementById("test-result").innerHTML += "<br>og.js loaded!";
+            };
+            script.onerror = function(e) {
+                console.error("Failed to load og.js:", e);
+                document.getElementById("test-result").innerHTML += "<br>Failed to load og.js!";
+            };
+            document.head.appendChild(script);
+        } catch (e) {
+            console.error("Error:", e);
+            document.getElementById("test-result").innerHTML = "Error: " + e.message;
+        }
+    </script>
+</body>
+</html>
